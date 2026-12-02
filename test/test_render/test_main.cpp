@@ -103,14 +103,16 @@ static int countIn(const Canvas& c, Color col, int x0, int x1, int y0, int y1) {
     return n;
 }
 
+static void bannerGaps(const Canvas& c, int y0, int y1, int& above, int& below);
+
 // Without history: banner plus a short note, no calendar, no colour below.
 void test_render_without_chart_placeholder() {
     Canvas c(bufA);
     renderDay(c, dayView());
-    TEST_ASSERT_EQUAL(0, countIn(c, Color::Yellow, 0, 399, 104, 299));
-    TEST_ASSERT_EQUAL(0, countIn(c, Color::Red, 0, 399, 104, 299));
+    TEST_ASSERT_EQUAL(0, countIn(c, Color::Yellow, 0, 399, 115, 299));
+    TEST_ASSERT_EQUAL(0, countIn(c, Color::Red, 0, 399, 115, 299));
     TEST_ASSERT_TRUE(countIn(c, Color::Black, 0, 399, 180, 200) > 100);
-    TEST_ASSERT_EQUAL(0, countIn(c, Color::Black, 0, 399, 104, 170));
+    TEST_ASSERT_EQUAL(0, countIn(c, Color::Black, 0, 399, 115, 170));
 }
 
 // Day view with a chart at 20:30.
@@ -134,7 +136,7 @@ void test_render_chart_fill() {
     renderDay(c, v);
     TEST_ASSERT_EQUAL(Color::Black, c.get(12, 272));   // baseline
     TEST_ASSERT_EQUAL(Color::Yellow, c.get(100, 265)); // production fill
-    TEST_ASSERT_EQUAL(0, countBelow(c, Color::Red, 104));
+    TEST_ASSERT_EQUAL(0, countBelow(c, Color::Red, 115));
 }
 
 void test_render_red_where_load_exceeds_pv() {
@@ -143,14 +145,14 @@ void test_render_red_where_load_exceeds_pv() {
     TEST_ASSERT_TRUE(countBelow(c, Color::Red, 200) > 100);
 }
 
-// The plot fills everything below the banner: top at 112, 160 px tall.
+// The plot fills everything below the banner: top at 123, 149 px tall.
 void test_render_chart_below_banner() {
     Canvas c(bufA);
     renderDay(c, chartDayView(6000, 0));  // full-scale production reaches the plot top
-    for (int y = 104; y <= 111; y++)
+    for (int y = 115; y <= 122; y++)
         for (int x = 0; x < Canvas::W; x++) TEST_ASSERT_EQUAL(Color::White, c.get(x, y));
-    TEST_ASSERT_EQUAL(Color::Black, c.get(200, 112));  // production outline at the top
-    TEST_ASSERT_EQUAL(Color::Yellow, c.get(200, 130));
+    TEST_ASSERT_EQUAL(Color::Black, c.get(200, 123));  // production outline at the top
+    TEST_ASSERT_EQUAL(Color::Yellow, c.get(200, 140));
 }
 
 // Chart runs edge to edge like the banner.
@@ -162,30 +164,30 @@ void test_render_chart_full_width() {
     TEST_ASSERT_EQUAL(Color::Black, c.get(399, 272));
 }
 
-// "Now" line covers only the lower ~80 % of the plot (top 112, 160 px tall,
-// 160 / 5 = 32 → dots start at 144).
+// "Now" line covers only the lower ~80 % of the plot (top 123, 149 px tall,
+// 149 / 5 = 29 → dots start at 152).
 void test_render_now_line_lower_80_percent() {
     Canvas c(bufA);
     renderDay(c, chartDayView(0, 0));  // 20:30 → column 362
-    for (int y = 112; y <= 143; y++) TEST_ASSERT_EQUAL_MESSAGE(Color::White, c.get(362, y), std::to_string(y).c_str());
+    for (int y = 123; y <= 151; y++) TEST_ASSERT_EQUAL_MESSAGE(Color::White, c.get(362, y), std::to_string(y).c_str());
     int dots = 0;
-    for (int y = 144; y <= 271; y++) dots += c.get(362, y) == Color::Black;
-    TEST_ASSERT_TRUE(dots >= 40);
+    for (int y = 152; y <= 271; y++) dots += c.get(362, y) == Color::Black;
+    TEST_ASSERT_TRUE(dots >= 38);
 }
 
 // Y axis: "6 kW" below the top tick, 4 and 2 on white patches at their ticks
-// (4 kW → 106 px → row 166; 2 kW → 53 px → row 219).
+// (4 kW → 99 px → row 173; 2 kW → 49 px → row 223).
 void test_render_y_axis_labels() {
     Canvas c(bufA);
     renderDay(c, chartDayView(6000, 6000));  // fill everywhere under the labels
-    TEST_ASSERT_EQUAL(Color::Black, c.get(0, 112));
-    TEST_ASSERT_EQUAL(Color::Black, c.get(0, 166));
-    TEST_ASSERT_EQUAL(Color::Black, c.get(0, 219));
-    TEST_ASSERT_TRUE(countIn(c, Color::Black, 6, 45, 113, 124) > 20);  // "6 kW"
-    TEST_ASSERT_TRUE(countIn(c, Color::Black, 6, 20, 160, 171) > 5);   // "4"
-    TEST_ASSERT_TRUE(countIn(c, Color::Black, 6, 20, 213, 224) > 5);   // "2"
-    TEST_ASSERT_TRUE(countIn(c, Color::White, 6, 14, 160, 171) > 20);  // patch behind "4"
-    TEST_ASSERT_TRUE(countIn(c, Color::Yellow, 60, 399, 113, 230) > 1000);
+    TEST_ASSERT_EQUAL(Color::Black, c.get(0, 123));
+    TEST_ASSERT_EQUAL(Color::Black, c.get(0, 173));
+    TEST_ASSERT_EQUAL(Color::Black, c.get(0, 223));
+    TEST_ASSERT_TRUE(countIn(c, Color::Black, 6, 45, 124, 135) > 20);  // "6 kW"
+    TEST_ASSERT_TRUE(countIn(c, Color::Black, 6, 20, 167, 178) > 5);   // "4"
+    TEST_ASSERT_TRUE(countIn(c, Color::Black, 6, 20, 217, 228) > 5);   // "2"
+    TEST_ASSERT_TRUE(countIn(c, Color::White, 6, 14, 167, 178) > 20);  // patch behind "4"
+    TEST_ASSERT_TRUE(countIn(c, Color::Yellow, 60, 399, 124, 230) > 1000);
 }
 
 // Hour labels end at row 281; rows 282-286 stay clear above the footer text
@@ -217,8 +219,8 @@ void test_banner_top_rows_empty() {
     Canvas c(bufA);
     renderDay(c, chartDayView(3000, 1000));
     TEST_ASSERT_EQUAL(Canvas::W * 12, countIn(c, Color::Yellow, 0, 399, 0, 11));
-    TEST_ASSERT_EQUAL(Color::Black, c.get(5, 102));  // banner border at 101-103
-    TEST_ASSERT_EQUAL(Color::Yellow, c.get(5, 100));
+    TEST_ASSERT_EQUAL(Color::Black, c.get(5, 113));  // banner border at 112-114
+    TEST_ASSERT_EQUAL(Color::Yellow, c.get(5, 111));
 }
 
 void test_off_screen() {
@@ -252,15 +254,15 @@ void test_night_no_yellow_pv() {
     View v = dayView();
     v.screen = Screen::Night;
     renderNight(c, v);
-    // banner: y 0..103; below only the production line (none here)
+    // banner: y 0..114; below only the production line (none here)
     int bannerBlack = 0, bannerYellow = 0, belowYellow = 0, belowBlack = 0, catBlack = 0;
     for (int y = 0; y < Canvas::H; y++)
         for (int x = 0; x < Canvas::W; x++) {
             Color p = c.get(x, y);
-            if (y < 104) {
+            if (y < 115) {
                 bannerBlack += p == Color::Black;
                 bannerYellow += p == Color::Yellow;
-                catBlack += p == Color::Black && x >= 320 && y < 101;
+                catBlack += p == Color::Black && x >= 320 && y < 112;
             } else {
                 belowYellow += p == Color::Yellow;
                 belowBlack += p == Color::Black;
@@ -271,8 +273,11 @@ void test_night_no_yellow_pv() {
     TEST_ASSERT_TRUE(catBlack >= 50);      // cat on the right
     TEST_ASSERT_EQUAL(0, belowYellow);
     TEST_ASSERT_EQUAL(0, belowBlack);      // no calendar
-    TEST_ASSERT_EQUAL(static_cast<int>(Color::Black), static_cast<int>(c.get(5, 102)));
+    TEST_ASSERT_EQUAL(static_cast<int>(Color::Black), static_cast<int>(c.get(5, 113)));
     TEST_ASSERT_EQUAL(Canvas::W * 12, countIn(c, Color::Yellow, 0, 399, 0, 11));
+    int above, below;
+    bannerGaps(c, 0, 111, above, below);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(1, above, below, ("above " + std::to_string(above) + " below " + std::to_string(below)).c_str());
 }
 
 void test_night_shows_production() {
@@ -283,7 +288,7 @@ void test_night_shows_production() {
     v.producedText = "Heute erzeugt: 40 kWh";
     renderNight(c, v);
     TEST_ASSERT_TRUE(countIn(c, Color::Black, 0, 399, 185, 215) > 200);
-    TEST_ASSERT_EQUAL(0, countIn(c, Color::Black, 0, 399, 104, 180));
+    TEST_ASSERT_EQUAL(0, countIn(c, Color::Black, 0, 399, 115, 180));
 }
 
 void test_night_panel_warning_keeps_banner() {
@@ -305,8 +310,44 @@ void test_charge_me_mostly_red_text() {
     TEST_ASSERT_EQUAL(Canvas::W * Canvas::H, red + white);
 }
 
+// Empty rows above the first and below the last non-yellow row of the banner
+// (rows y0..y1, the black border excluded).
+static void bannerGaps(const Canvas& c, int y0, int y1, int& above, int& below) {
+    int first = -1, last = -1;
+    for (int y = y0; y <= y1; y++)
+        for (int x = 0; x < Canvas::W; x++)
+            if (c.get(x, y) != Color::Yellow) {
+                if (first < 0) first = y;
+                last = y;
+            }
+    above = first - y0;
+    below = y1 - last;
+}
+
+// Content sits centred: as much yellow above it as below it (±1 px).
+void test_banner_padding_even() {
+    Canvas c(bufA);
+    renderDay(c, chartDayView(3000, 1000));
+    int above, below;
+    bannerGaps(c, 0, 111, above, below);
+    TEST_ASSERT_GREATER_OR_EQUAL(12, above);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(1, above, below, ("above " + std::to_string(above) + " below " + std::to_string(below)).c_str());
+}
+
+void test_banner_padding_even_compact() {
+    Canvas c(bufA);
+    View v = chartDayView(3000, 1000);
+    v.warnPanelBattery = true;
+    renderDay(c, v);
+    int above, below;
+    bannerGaps(c, 24, 111, above, below);
+    TEST_ASSERT_INT_WITHIN_MESSAGE(1, above, below, ("above " + std::to_string(above) + " below " + std::to_string(below)).c_str());
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_banner_padding_even);
+    RUN_TEST(test_banner_padding_even_compact);
     RUN_TEST(test_day_banner_yellow);
     RUN_TEST(test_day_panel_warning_red);
     RUN_TEST(test_night_no_yellow_pv);

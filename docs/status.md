@@ -4,7 +4,7 @@ _Last updated: 2026-12-02._
 
 ## In one paragraph
 
-The panel is installed and working: firmware **v0.3.0** (to be installed via
+The panel is installed and working: firmware **v0.3.1** (to be installed via
 OTA), fed by `home-apis` **v0.3.0** on the homelab. The day screen shows:
 - a solar banner with **real GoodWe data** from the SEMS+ cloud, its content
   12 px lower so the bezel doesn't shade it;
@@ -21,7 +21,7 @@ Down button for 3 s.
 
 | Component | Version | Where |
 |---|---|---|
-| Firmware | v0.3.0 | GitHub release `firmware.bin`; install via maintenance + Up |
+| Firmware | v0.3.1 | GitHub release `firmware.bin`; install via maintenance + Up |
 | Backend | home-apis v0.3.0 (`solar_source: sems`, `/kitchen` history) | LXC CT 110 `home-apis` on host `lab`, port 3000 |
 | Old calendar proxy | icloud-calendar-api (Deno) v0.1.0 | CT 116 `calendar-api`, still serving the desk panels |
 
@@ -68,3 +68,4 @@ CT 110 address), bearer token (same as the backend's `api_token`).
 - v0.2.2: no divider; chart edge to edge directly below the calendar; totals, kW scale and update time moved to the footer.
 - v0.2.3: dotted "now" line shortened to the lower 80 % of the chart.
 - v0.3.0 (2026-12-02): calendar removed; chart fills the screen below the banner (160 px) with a rough y axis; banner content 12 px lower (bezel shading); night screen shows today's production.
+- v0.3.1: even yellow padding above and below the banner content (banner 115 px, chart 149 px).

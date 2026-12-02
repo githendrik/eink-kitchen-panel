@@ -9,10 +9,11 @@
 
 namespace {
 constexpr int kMargin = 12;
-// Bottom of the yellow banner (24 px warning bar + 80 px compact banner = same).
-// The panel's bezel shades the top ~20 px, so the banner content sits 12 px lower.
-constexpr int kBannerH = 104;
-constexpr int kCompactH = 80;
+// Bottom of the yellow banner (24 px warning bar + 91 px compact banner = same).
+// The panel's bezel shades the top ~20 px, so the banner content sits 12 px
+// lower, and the banner is tall enough for the same yellow gap below it.
+constexpr int kBannerH = 115;
+constexpr int kCompactH = kBannerH - 24;
 constexpr int kPlotTop = kBannerH + 8;
 
 // 12x12 arrow; dir 0=right 1=left 2=up 3=down. (x, y) is the top-left.
@@ -76,7 +77,7 @@ void drawBanner(Canvas& c, const View& v, int top, bool compact) {
     int bh = compact ? kCompactH : kBannerH;
     c.fillRect(0, top, Canvas::W, bh, Color::Yellow);
     c.fillRect(0, top + bh - 3, Canvas::W, 3, Color::Black);
-    top += compact ? 6 : 12;
+    top += compact ? 9 : 12;
 
     drawText(c, kMargin, top + (compact ? 15 : 20), Font::BodyBold, "Solar", Color::Black);
     int numBase = top + (compact ? 58 : 68);
@@ -217,7 +218,7 @@ void renderNight(Canvas& c, const View& v) {
     int bh = v.warnPanelBattery ? kCompactH : kBannerH;
     c.fillRect(0, top, Canvas::W, bh, Color::Yellow);
     c.fillRect(0, top + bh - 3, Canvas::W, 3, Color::Black);
-    int mid = top + (bh - 3) / 2 + (v.warnPanelBattery ? 0 : 6);
+    int mid = top + (bh - 3) / 2 - 2;  // "Gute Nacht" + cat centred (glyph metrics)
     drawText(c, kMargin, mid + 14, Font::Huge, "Gute Nacht", Color::Black, 270);
     cat::draw(c, Canvas::W - kMargin - cat::W, mid - cat::H / 2);
     if (!v.producedText.empty()) centered(c, 210, Font::Title, v.producedText.c_str(), Color::Black);
