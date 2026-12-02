@@ -1,0 +1,15 @@
+{
+  "screen": "night",
+  "now": "2026-11-26T22:05:00+01:00",
+  "panelBatteryPct": 80,
+  "syntheticHistory": {"until": "22:00"},
+  "kitchen": {
+    "calendar": {
+      "today": {"label": "Heute", "date": "2026-11-26", "events": []},
+      "tomorrow": {"label": "Morgen", "date": "2026-11-27", "events": []},
+      "fetched_at": "2026-11-26T22:04:00+01:00"
+    },
+    "solar": null,
+    "server_time": "2026-11-26T22:05:00+01:00"
+  }
+}

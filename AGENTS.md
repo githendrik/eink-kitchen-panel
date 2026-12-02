@@ -66,5 +66,5 @@ git tag vX.Y.Z && git push origin vX.Y.Z   # release → OTA (see docs/release.m
 - **A 4-colour refresh takes 10–20 s.** Never use the display for progress feedback; the green LED (GPIO3, active low) is used during OTA.
 - **The Mac's corporate proxy** (`127.0.0.1:3128`) returns 502 for LAN addresses: use `curl --noproxy '*'` when testing the backend.
 - **The last `/kitchen` body is kept in 4000 bytes of RTC memory** (`kBodyMax`, `src/app.cpp`) for offline re-renders. A larger body still renders, but the RTC copy is skipped (logged). The backend keeps `/kitchen` compact and tests a busy day at about 3.4 KB, so check that budget before adding fields.
-- **No-chart layout is pinned by a pixel hash** (`test_render_without_chart_unchanged`). If you change the classic day screen on purpose, re-record the hash and say so in the commit.
+- **The no-chart layout is no longer pinned by a pixel hash** (removed in v0.3.0 with the calendar); `test_render` checks layout by pixel regions instead. Keep it that way when changing geometry.
 - **Fonts can't simply be regenerated on this Mac** (no Pillow installed; a different Pillow version may shift glyphs). For single-glyph tweaks, edit `ADVANCE_FIX` in `tools/gen_fonts.py` and the matching line in the generated header together, as was done for the Small `W` ("kWh" gap).

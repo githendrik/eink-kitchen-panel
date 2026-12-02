@@ -9,6 +9,7 @@ additions at the bottom of each section.
 | Decision | Why | By |
 |---|---|---|
 | Two things on screen: family calendar (today + tomorrow) and live solar readings | The two glances wanted at the kitchen counter | User |
+| **Revised 2026-12-02 (v0.3.0):** calendar removed from the panel; the day screen is banner + chart only. The calendar stays in `/kitchen` and is still parsed (contract), just not shown or fingerprinted | Not needed in the kitchen; the space goes to solar data | User |
 | First glance: PV production + today's events. Second glance: tomorrow + home battery state | User's description of the morning glance | User |
 | Layout A: yellow solar banner on top, today large below, tomorrow below a divider | Chosen from four mockups (A/B/C + warnings) | User |
 | Tomorrow's events one per line (not one condensed line); more padding under banner and between days | Readability after seeing the real panel | User |
@@ -20,6 +21,10 @@ additions at the bottom of each section.
 | **Revised 2026-11-26 (v0.2.2):** no divider, the chart runs edge to edge directly below the calendar, and the totals, scale and update time sit in one footer line | Seamless look like the banner; more room for the chart and the bottom text | User |
 | With a chart, today shows at most 4 lines; with fewer events the plot grows taller | The chart never shrinks below ~45 px | Agent |
 | Chart scale = larger of the production and consumption peaks, whole kW | A consumption spike must not be cut off | Agent |
+| **2026-12-02 (v0.3.0):** y-axis labels: top value with unit plus 1–2 whole-kW steps on white patches, no grid lines; odd scales above 4 kW rounded up to even | A rough idea of the values is enough; grid lines were explicitly not wanted | User (no lines), agent (steps) |
+| **2026-12-02 (v0.3.0):** banner 104 px with content 12 px lower; the house/grid/battery rows keep their order | The bezel shades the top ~20 px with light from above; swapping rows read worse than padding | User (padding), agent (12 px) |
+| **2026-12-02 (v0.3.0):** night screen: "Gute Nacht" + "Heute erzeugt: N kWh", no appointments; "noch keine Verlaufsdaten" on the day screen before the first bins | Calendar removed; at 22:00 today's history is still current | User (night content), agent (placeholder) |
+| **Deferred 2026-12-02:** battery share of consumption in the chart (red stripes over the consumption area) | Needs a `pBat` series from SEMS+ in home-apis and a compact encoding for the 4000-byte RTC copy; see `docs/status.md` | User |
 | No extra redraw throttling for the chart | The day screen already redraws on most daytime wakes (PV/load change) | Agent |
 | Small-font `W` advance trimmed to 10 px (`ADVANCE_FIX`) | "kWh" had a visible gap | Agent |
 | Dropped "imminent event" red highlight from the mockup | Would need time-based wakes/redraws, costs battery | Agent |
@@ -31,7 +36,7 @@ additions at the bottom of each section.
 | Refresh every 15 min, only 06:00–22:00 | Battery life; nobody looks at night | User (10–15 min) / agent (15) |
 | Skip the redraw when nothing visible changed (fingerprint with rounded values: PV/load/grid 100 W, SoC 5 %) | A 4-colour refresh is slow and costly | Agent |
 | No partial refresh | The 4-colour SSD2683 mode has none (vendor firmware never uses one) | Hardware |
-| 22:00: night screen with "Gute Nacht" banner + sleeping cat, calendar shifted one day forward, no timed wakes until 06:00 | Next viewer is in the morning | User |
+| 22:00: night screen with "Gute Nacht" banner + sleeping cat, calendar shifted one day forward, no timed wakes until 06:00 (calendar part replaced in v0.3.0, see above) | Next viewer is in the morning | User |
 | Button at night: live screen, 10 min later back to night screen | Lets you peek without breaking the night mode | Agent |
 | Low panel battery: red bar; critically low: "Akku leer – bitte laden" screen, wake on charger | A dead e-ink panel still looks alive | User (concept) |
 | Hold side Down 3 s → "Aus" screen + release power latch (true off on battery); short Down → on again | Avoid drain before solar is installed and on holidays | User (concept), agent (gesture/mechanism, approved) |

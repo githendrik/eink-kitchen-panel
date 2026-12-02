@@ -10,10 +10,6 @@ struct MaintInfo {
     std::string lastFetch;
 };
 
-// Number of real event lines drawn for today (max 5; when more than 5 events,
-// 4 are shown and the 5th line reads "+N weitere").
-int visibleTodayLines(const View& v);
-
 void renderDay(Canvas& c, const View& v);
 void renderNight(Canvas& c, const View& v);
 void renderChargeMe(Canvas& c);

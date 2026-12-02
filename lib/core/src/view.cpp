@@ -8,8 +8,6 @@
 namespace {
 constexpr int64_t kSolarStaleSec = 30 * 60;
 constexpr int64_t kDataStaleSec = 45 * 60;
-const char* kWd[] = {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"};
-const char* kMon[] = {"Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"};
 
 tm localAt(int64_t t, const char* tz) {
     setenv("TZ", tz, 1);
@@ -32,34 +30,6 @@ std::string kw(int w) {
     char b[24];
     snprintf(b, sizeof b, "%d.%d kW", tenths / 10, tenths % 10);
     return b;
-}
-
-// Weekday 0=Sunday for a civil date (Sakamoto).
-int weekday(int y, int m, int d) {
-    static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
-    if (m < 3) y -= 1;
-    return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
-}
-
-std::string headerDate(const std::string& date) {
-    int y, m, d;
-    if (sscanf(date.c_str(), "%d-%d-%d", &y, &m, &d) != 3 || m < 1 || m > 12) return date;
-    char b[32];
-    snprintf(b, sizeof b, "%s %d. %s", kWd[weekday(y, m, d)], d, kMon[m - 1]);
-    return b;
-}
-
-std::vector<EventLine> lines(const Day& day) {
-    std::vector<EventLine> allDay, timed;
-    for (const Event& e : day.events) {
-        if (e.allDay) {
-            allDay.push_back({"ganztägig", e.summary});
-        } else {
-            timed.push_back({e.start.size() >= 16 ? e.start.substr(11, 5) : e.start, e.summary});
-        }
-    }
-    allDay.insert(allDay.end(), timed.begin(), timed.end());
-    return allDay;
 }
 
 // "40 kWh", or one decimal below 10 kWh ("3.2 kWh").
@@ -89,8 +59,13 @@ ChartView chartView(const History& h, const tm& lt) {
     };
     watts(h.pv, c.pvW);
     watts(h.load, c.loadW);
-    c.scaleKw = peak <= 0 ? 1 : (peak + 999) / 1000;
-    c.scaleText = std::to_string(c.scaleKw) + " kW";
+    int s = peak <= 0 ? 1 : (peak + 999) / 1000;
+    if (s > 4 && s % 2) s++;
+    c.scaleKw = s;
+    if (s % 3 == 0)
+        c.ticksKw = {s * 2 / 3, s / 3};
+    else if (s % 2 == 0)
+        c.ticksKw = {s / 2};
     c.totalsText = "Erzeugt " + kwh(h.pvWh) + " · Verbraucht " + kwh(h.loadWh);
     return c;
 }
@@ -98,15 +73,9 @@ ChartView chartView(const History& h, const tm& lt) {
 View build(const Kitchen& k, int64_t nowUtc, const char* tz, int panelPct, int64_t lastSuccessUtc, bool night) {
     View v;
     v.screen = night ? Screen::Night : Screen::Day;
-    v.headerDate = headerDate(k.today.date);
     tm lt = localAt(nowUtc, tz);
     char today[16];
     snprintf(today, sizeof today, "%04d-%02d-%02d", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday);
-    bool shifted = k.today.date != today;
-    v.todayLabel = shifted ? "Morgen" : "Heute";
-    v.tomorrowLabel = shifted ? "Übermorgen" : "Morgen";
-    v.today = lines(k.today);
-    v.tomorrow = lines(k.tomorrow);
     v.updatedAt = hhmm(nowUtc, tz);
     v.warnPanelBattery = panelPct < 20;
 
@@ -132,7 +101,9 @@ View build(const Kitchen& k, int64_t nowUtc, const char* tz, int panelPct, int64
         v.dataStale = true;
         v.staleText = "Stand " + hhmm(lastSuccessUtc, tz);
     }
-    if (!night && k.history && k.history->date == today) v.chart = chartView(*k.history, lt);
+    bool histToday = k.history && k.history->date == today;
+    if (histToday) v.producedText = "Heute erzeugt: " + kwh(k.history->pvWh);
+    if (!night && histToday) v.chart = chartView(*k.history, lt);
     return v;
 }
 
@@ -164,7 +135,6 @@ View buildNightView(const Kitchen& k, int64_t nowUtc, const char* tz, int panelB
 uint32_t fingerprint(const View& v) {
     uint32_t h = 2166136261u;
     mix(h, static_cast<long>(v.screen));
-    mix(h, v.headerDate);
     mix(h, roundDiv(v.pvW, 100));
     mix(h, roundDiv(v.loadW, 100));
     mix(h, roundDiv(v.gridW, 100));
@@ -177,15 +147,7 @@ uint32_t fingerprint(const View& v) {
     mix(h, v.warnHomeBatteryLow);
     mix(h, v.warnPanelBattery);
     mix(h, v.dataStale);
-    mix(h, v.todayLabel);
-    mix(h, v.tomorrowLabel);
-    for (const auto* list : {&v.today, &v.tomorrow}) {
-        mix(h, static_cast<long>(list->size()));
-        for (const EventLine& e : *list) {
-            mix(h, e.time);
-            mix(h, e.title);
-        }
-    }
+    mix(h, v.producedText);
     mix(h, v.chart.present);
     if (v.chart.present) {
         mix(h, v.chart.totalsText);

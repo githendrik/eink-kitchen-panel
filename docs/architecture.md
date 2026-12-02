@@ -22,9 +22,9 @@ Firmware for the ZECTRIX NOTE4C (ESP32-S3 N16R8, 400×300 4-colour e-paper) kitc
    - `parseKitchen` turns the optional `history` into `History`, and drops it if it's malformed.
    - `buildDayView` turns that into `View::chart` (`ChartView`) when its date is today.
    - `chartColumns` computes per-pixel-column heights.
-   - `renderDay` draws the chart in place of "Morgen", with the footer below.
+   - `renderDay` draws the chart below the banner, with the footer below.
 
-   The fingerprint includes the bins, so a growing chart triggers a redraw. Without `history`, the day screen is the classic one with "Morgen".
+   The fingerprint includes the bins, so a growing chart triggers a redraw. Without `history`, the day screen shows "noch keine Verlaufsdaten" below the banner. The calendar is still parsed (the backend contract requires it) but no longer shown (v0.3.0).
 4. **Preview and tests:**
    - the `syntheticHistory` simulator scenarios (`docs/screens/day_chart_*.png`);
    - `test_data` for parsing, `test_view` for `ChartView`, and `test_render` for column math and layout pixels.
@@ -163,7 +163,7 @@ Entered on Confirm wake, or on first boot / unconfigured device (no WiFi credent
 
 ## View model (`lib/core/src/view.h`)
 
-`buildDayView` / `buildNightView` turn `Kitchen` into a render-ready `View` (German UTF-8 text, arrows kept; the renderer maps unsupported glyphs). Powers are shown in kW with one decimal (half away from zero). `headerDate` uses `today.date` ("Di 10. Nov"). Labels are "Heute"/"Morgen"; if `today.date` differs from the local date of `now` (night view, shift=1) they are "Morgen"/"Übermorgen". All-day events are listed first ("ganztägig"), then timed ones ("HH:MM").
+`buildDayView` / `buildNightView` turn `Kitchen` into a render-ready `View` (German UTF-8 text, arrows kept; the renderer maps unsupported glyphs). Powers are shown in kW with one decimal (half away from zero). Calendar data is not copied into the view. `producedText` reads "Heute erzeugt: 40 kWh" (same kWh format as the totals) when `history` is dated today, on both views; otherwise it is empty.
 
 | Warning (red) | Condition |
 |---|---|
@@ -176,31 +176,33 @@ Entered on Confirm wake, or on first boot / unconfigured device (no WiFi credent
 
 Battery arrow: `battery_w ≥ 50` "↑", `≤ −50` "↓", otherwise none.
 
-`fingerprint` is FNV-1a over: screen, header date, PV/load/grid rounded to 100 W, grid direction, SoC in 5 % steps (floor), arrow, all warning flags, labels and all event times/titles. It also covers the chart's presence, totals text, scale and every bin (100 W units), so a growing chart redraws too. It excludes `updatedAt` and clock times, so a refresh only redraws on visible change.
+`fingerprint` is FNV-1a over: screen, PV/load/grid rounded to 100 W, grid direction, SoC in 5 % steps (floor), arrow, all warning flags and `producedText`. It also covers the chart's presence, totals text, scale and every bin (100 W units), so a growing chart redraws too. It excludes `updatedAt`, clock times and the calendar, so a refresh only redraws on visible change.
 
 **Chart view:**
 - `View::chart` (`ChartView`) is filled only by `buildDayView` when `history.date` equals the panel's local date. The night view never has one.
-- It holds the bins in W (-1 = no data), `startMin`/`stepMin`, `nowMin` (minutes after local midnight) and `scaleKw`, which is the larger of the production and consumption peaks rounded up to whole kW, at least 1.
-- `scaleText` reads "6 kW". `totalsText` reads "Erzeugt 40 kWh · Verbraucht 12 kWh": one decimal while the value rounded to 0.1 kWh is below 10 ("3.2 kWh"), otherwise whole kWh.
+- It holds the bins in W (-1 = no data), `startMin`/`stepMin`, `nowMin` (minutes after local midnight) and `scaleKw`: the larger of the production and consumption peaks rounded up to whole kW, at least 1, and odd values above 4 raised to the next even one (5 → 6, 7 → 8) so the steps stay whole.
+- `ticksKw` are the y-axis steps below the top: thirds when `scaleKw` divides by 3 (6 → 4, 2; 3 → 2, 1), else halves when even (4 → 2; 8 → 4; 10 → 5), else none (1 kW).
+- `totalsText` reads "Erzeugt 40 kWh · Verbraucht 12 kWh": one decimal while the value rounded to 0.1 kWh is below 10 ("3.2 kWh"), otherwise whole kWh.
 
 ## Screens (`lib/core/src/render.h`)
 
-- `renderDay` (classic, without a chart): yellow solar banner (92 px, 3 px black bottom border): "Solar", Huge kW number, house/grid/battery (arrows drawn as shapes, since the fonts lack "→←↑↓") and a SoC bar. Below (10 px gap): today header, up to 5 event lines (Body, 19 px pitch), a divider with 14 px air above and below, then tomorrow one event per line (Small, 15 px pitch, time column + title) as far as space allows above the footer (last baseline 282); overflow ends with "+N weitere", or "(+N)" appended to the only line when just one fits. Update time bottom-right. With `warnPanelBattery` a 24 px red bar ("Panel-Akku schwach - bitte laden", ASCII hyphen because the font lacks an en dash) sits on top and the banner shrinks to 68 px. Red text: grid import, home battery < 15 %, stale solar "Stand", stale data footer. Missing solar shows "keine Daten" in the banner.
-- **Day screen with a chart** (`View::chart.present`; screens `day_chart_*.png`): "Morgen" is replaced by today's production/consumption chart. Today shows at most 4 lines (more than 4 events: 3 + "+N weitere"). There is **no divider**: the chart follows the calendar directly.
-  - **Plot:** edge to edge, x 0–399 (400 columns = 06:00–22:00), like the banner. The top is 7 px below the last event's baseline (y 203 with 4 events) and the bottom row is fixed at y 271, so the plot is 69 px tall with 4 event lines and taller with fewer.
+- **Banner** (`renderDay`): yellow, 104 px, 3 px black bottom border (rows 101–103): "Solar", Huge kW number, house/grid/battery (arrows drawn as shapes, since the fonts lack "→←↑↓") and a SoC bar. The content sits 12 px lower than the banner top, because the panel's bezel shades the top ~20 px of the glass; rows 0–11 stay plain yellow. With `warnPanelBattery` a 24 px red bar ("Panel-Akku schwach - bitte laden", ASCII hyphen because the font lacks an en dash) sits on top and the banner shrinks to 80 px (content 6 px lower), so it still ends at y 104. Red text: grid import, home battery < 15 %, stale solar "Stand", stale data footer. Missing solar shows "keine Daten" in the banner.
+- **Day screen without a chart:** "noch keine Verlaufsdaten" centred (baseline 195), update time bottom-right, red stale note bottom-left when stale.
+- **Day screen with a chart** (`View::chart.present`; screens `day_chart_*.png`): the chart fills everything below the banner.
+  - **Plot:** edge to edge, x 0–399 (400 columns = 06:00–22:00), like the banner. Top at y 112 (8 px below the banner), bottom row y 271: 160 px tall.
   - **Axis:** black baseline at y 272, 1 px ticks at y 273 and hour labels `06 09 12 15 18` (Small font, baseline 282), and a dotted "now" line over the lower 80 % of the plot (06:00–22:00).
-  - **Footer** (Small font, baseline 296): `totalsText` on the left in black, or the red "Daten veraltet · Stand HH:MM" when the data is stale. On the right, `scaleText · updatedAt` ("6 kW · 20:30"), red when stale.
+  - **Y axis:** a 4 px tick at the left edge per value; the label (Small, x 7) sits on a white patch so it reads over the fill. The top value carries the unit ("6 kW") and sits below its tick; the `ticksKw` steps ("4", "2") are centred on theirs. No grid lines.
+  - **Footer** (Small font, baseline 296): `totalsText` on the left in black, or the red "Daten veraltet · Stand HH:MM" when the data is stale. On the right, `updatedAt` ("20:30"), red when stale.
   - **Columns:** `chartColumns` (`lib/core/src/chart.h`) gives per-column heights. A column has data when it lies at or before "now" and inside the bins, and its own 5-min bin has data for both series. Its value is interpolated linearly between neighbouring bin centres whenever the neighbour on that side has data.
   - **Drawing**, per data column from the bottom up: yellow up to production; red from production up to consumption when consumption is higher; a 1 px black production outline; a 2 px black consumption line. Both lines are joined vertically to the previous data column and restart after a gap.
-- Overflow: more than 5 events today → 4 events plus "+N weitere" (`visibleTodayLines` returns 4).
-- `renderNight`: calendar (shifted labels) plus a top "Gute Nacht" banner (yellow, same 92 px / 68 px compact geometry as the day banner, red warning bar above when the panel battery is low) with a sleeping cat (`cat_bitmap.h`, drawn with primitives, white body with black outline). `renderChargeMe`: red frame and "Akku leer / bitte laden". `renderMaintenance`: IP, version, WLAN, update, battery, last fetch.
+- `renderNight`: a top "Gute Nacht" banner (yellow, same 104 px / 80 px compact geometry as the day banner, red warning bar above when the panel battery is low) with a sleeping cat (`cat_bitmap.h`, drawn with primitives, white body with black outline), and below it `producedText` centred (Title, baseline 210) when set. The night screen is drawn at 22:00 while today's history is still current. `renderChargeMe`: red frame and "Akku leer / bitte laden". `renderMaintenance`: IP, version, WLAN, update, battery, last fetch.
 - Simulator: `pio run -e sim && .pio/build/sim/program tools/sim/scenarios docs/screens` renders each scenario JSON (`screen`, `now`, `panelBatteryPct`, `lastSuccess`, `kitchen` body, `maint`) to a PNG with a built-in encoder. Optional `"syntheticHistory": {"until": "HH:MM"}` makes the sim write a `history` for today's date into the body before parsing, using a synthetic sunny day with cloud dips and cooking spikes, and so exercises the parser.
 
 | | |
 |---|---|
 | ![day_export](screens/day_export.png) | ![day_import_lowbatt](screens/day_import_lowbatt.png) |
-| ![day_many_events](screens/day_many_events.png) | ![day_solar_missing](screens/day_solar_missing.png) |
-| ![day_stale](screens/day_stale.png) | ![night](screens/night.png) |
+| ![day_chart_full](screens/day_chart_full.png) | ![day_solar_missing](screens/day_solar_missing.png) |
+| ![day_stale](screens/day_stale.png) | ![night_produced](screens/night_produced.png) |
 | ![charge_me](screens/charge_me.png) | ![maintenance](screens/maintenance.png) |
 
 ## Environments

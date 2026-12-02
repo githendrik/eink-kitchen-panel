@@ -9,10 +9,11 @@
 
 namespace {
 constexpr int kMargin = 12;
-constexpr int kMaxToday = 5;
-constexpr int kMaxTodayWithChart = 4;
-constexpr int kBannerH = 92;  // top of the calendar area (24 px warning bar + 68 px compact banner = same)
-constexpr int kCalendarBottom = 282;  // last baseline above the footer (updated time at 296)
+// Bottom of the yellow banner (24 px warning bar + 80 px compact banner = same).
+// The panel's bezel shades the top ~20 px, so the banner content sits 12 px lower.
+constexpr int kBannerH = 104;
+constexpr int kCompactH = 80;
+constexpr int kPlotTop = kBannerH + 8;
 
 // 12x12 arrow; dir 0=right 1=left 2=up 3=down. (x, y) is the top-left.
 void arrow(Canvas& c, int x, int y, int dir, Color col) {
@@ -72,9 +73,10 @@ void drawGrid(Canvas& c, int x, int y, const std::string& text, Color col) {
 }
 
 void drawBanner(Canvas& c, const View& v, int top, bool compact) {
-    int bh = compact ? 68 : kBannerH;
+    int bh = compact ? kCompactH : kBannerH;
     c.fillRect(0, top, Canvas::W, bh, Color::Yellow);
     c.fillRect(0, top + bh - 3, Canvas::W, 3, Color::Black);
+    top += compact ? 6 : 12;
 
     drawText(c, kMargin, top + (compact ? 15 : 20), Font::BodyBold, "Solar", Color::Black);
     int numBase = top + (compact ? 58 : 68);
@@ -105,57 +107,6 @@ void drawBanner(Canvas& c, const View& v, int top, bool compact) {
     c.rect(rx + 1, by + 1, bw - 2, 10, Color::Black);
     int soc = v.batterySoc < 0 ? 0 : (v.batterySoc > 100 ? 100 : v.batterySoc);
     c.fillRect(rx + 2, by + 2, (bw - 4) * soc / 100, 8, bc);
-}
-
-// Draws event lines starting at baseline y; returns y after the last line.
-int drawToday(Canvas& c, const View& v, int y, int maxLines) {
-    if (v.today.empty()) {
-        drawText(c, kMargin, y, Font::Body, "keine Termine", Color::Black);
-        return y + 19;
-    }
-    int n = visibleTodayLines(v);
-    for (int i = 0; i < n && i < maxLines; i++) {
-        const EventLine& e = v.today[i];
-        drawText(c, kMargin, y, Font::BodyBold, e.time.c_str(), Color::Black, 100);
-        drawText(c, kMargin + 106, y, Font::Body, e.title.c_str(), Color::Black, Canvas::W - kMargin - 106 - kMargin);
-        y += 19;
-    }
-    if (static_cast<int>(v.today.size()) > maxLines) {
-        char b[24];
-        snprintf(b, sizeof b, "+%d weitere", static_cast<int>(v.today.size()) - n);
-        drawText(c, kMargin + 106, y, Font::Body, b, Color::Black);
-        y += 19;
-    }
-    return y;
-}
-
-// Tomorrow: one event per line (Small font, time column) while lines fit above
-// `bottom` (last baseline); overflow ends with "+N weitere".
-void drawTomorrow(Canvas& c, const View& v, int y, int bottom, int pitch) {
-    if (v.tomorrow.empty()) {
-        drawText(c, kMargin, y, Font::Small, "keine Termine", Color::Black);
-        return;
-    }
-    const int titleX = kMargin + 80;
-    const int titleW = Canvas::W - titleX - kMargin;
-    int fit = (bottom - y) / pitch + 1;
-    if (fit < 1) fit = 1;
-    int n = static_cast<int>(v.tomorrow.size());
-    int shown = n <= fit ? n : (fit > 1 ? fit - 1 : 1);
-    bool suffix = shown < n && shown == fit;  // no spare line: append "+N" to the last title
-    for (int i = 0; i < shown; i++) {
-        const EventLine& e = v.tomorrow[i];
-        std::string title = e.title;
-        if (suffix && i == shown - 1) title += " (+" + std::to_string(n - shown) + ")";
-        drawText(c, kMargin, y, Font::Small, e.time.c_str(), Color::Black, titleX - kMargin - 6);
-        drawText(c, titleX, y, Font::Small, title.c_str(), Color::Black, titleW);
-        y += pitch;
-    }
-    if (shown < n && !suffix) {
-        char b[24];
-        snprintf(b, sizeof b, "+%d weitere", n - shown);
-        drawText(c, titleX, y, Font::Small, b, Color::Black);
-    }
 }
 
 // Production/consumption chart, edge to edge, from plotTop down to the baseline
@@ -201,12 +152,26 @@ void drawChart(Canvas& c, const ChartView& ch, int plotTop) {
         int tw = textWidth(Font::Small, b);
         drawText(c, hh == 6 ? lx + 1 : lx - tw / 2, 282, Font::Small, b, Color::Black);
     }
+    // Y axis: a short tick at the left edge and the value on a white patch, so
+    // it stays readable over the fill. Top label carries the unit and sits
+    // below its tick; the steps are centred on theirs.
+    auto label = [&](int kw, bool topLabel) {
+        int row = rowOf(kw * plotH / ch.scaleKw);
+        if (row < top) row = top;
+        std::string s = std::to_string(kw) + (topLabel ? " kW" : "");
+        int tw = textWidth(Font::Small, s.c_str());
+        int base = topLabel ? row + 11 : row + 4;
+        c.fillRect(5, base - 10, tw + 4, 12, Color::White);
+        drawText(c, 7, base, Font::Small, s.c_str(), Color::Black);
+        c.hline(0, row, 4, Color::Black);
+    };
+    label(ch.scaleKw, true);
+    for (int kw : ch.ticksKw) label(kw, false);
 }
 
-// Footer under the chart: totals left (or the red stale note), scale and
-// update time right.
+// Footer under the chart: totals left (or the red stale note), update time right.
 void drawChartFooter(Canvas& c, const View& v) {
-    std::string right = v.chart.scaleText + " · " + v.updatedAt;
+    const std::string& right = v.updatedAt;
     int rw = textWidth(Font::Small, right.c_str());
     int maxLeft = Canvas::W - 2 * kMargin - rw - 8;
     if (v.dataStale)
@@ -216,43 +181,26 @@ void drawChartFooter(Canvas& c, const View& v) {
     drawText(c, Canvas::W - kMargin - rw, 296, Font::Small, right.c_str(), v.dataStale ? Color::Red : Color::Black);
 }
 
-void drawCalendar(Canvas& c, const View& v, int top) {
-    int hb = top + 26;  // 10 px more air below the banner
-    std::string head = v.todayLabel;
-    if (!v.headerDate.empty()) head += " · " + v.headerDate;
-    drawText(c, kMargin, hb, Font::BodyBold, head.c_str(), Color::Black);
-    int y = drawToday(c, v, hb + 21, v.chart.present ? kMaxTodayWithChart : kMaxToday);
-    if (v.chart.present) {
-        drawChart(c, v.chart, y - 19 + 7);  // 7 px below the last event's baseline, no divider
-        return;
-    }
-    int sep = y - 19 + 14;
-    c.hline(kMargin, sep, Canvas::W - 2 * kMargin, Color::Black);
-    drawText(c, kMargin, sep + 21, Font::BodyBold, v.tomorrowLabel.c_str(), Color::Black);
-    drawTomorrow(c, v, sep + 39, kCalendarBottom, 15);
+void drawWarningBar(Canvas& c) {
+    c.fillRect(0, 0, Canvas::W, 24, Color::Red);
+    centered(c, 17, Font::BodyBold, "Panel-Akku schwach - bitte laden", Color::White);
 }
 }  // namespace
-
-int visibleTodayLines(const View& v) {
-    int n = static_cast<int>(v.today.size());
-    int max = v.chart.present ? kMaxTodayWithChart : kMaxToday;
-    return n > max ? max - 1 : n;
-}
 
 void renderDay(Canvas& c, const View& v) {
     c.fill(Color::White);
     int top = 0;
     if (v.warnPanelBattery) {
-        c.fillRect(0, 0, Canvas::W, 24, Color::Red);
-        centered(c, 17, Font::BodyBold, "Panel-Akku schwach - bitte laden", Color::White);
+        drawWarningBar(c);
         top = 24;
     }
     drawBanner(c, v, top, v.warnPanelBattery);
-    drawCalendar(c, v, kBannerH);
     if (v.chart.present) {
+        drawChart(c, v.chart, kPlotTop);
         drawChartFooter(c, v);
         return;
     }
+    centered(c, 195, Font::Body, "noch keine Verlaufsdaten", Color::Black);
     if (v.dataStale)
         put(c, kMargin, 296, Font::Small, "Daten veraltet · " + v.staleText, Color::Red, 250);
     int w = textWidth(Font::Small, v.updatedAt.c_str());
@@ -263,17 +211,16 @@ void renderNight(Canvas& c, const View& v) {
     c.fill(Color::White);
     int top = 0;
     if (v.warnPanelBattery) {
-        c.fillRect(0, 0, Canvas::W, 24, Color::Red);
-        centered(c, 17, Font::BodyBold, "Panel-Akku schwach - bitte laden", Color::White);
+        drawWarningBar(c);
         top = 24;
     }
-    int bh = v.warnPanelBattery ? 68 : kBannerH;
+    int bh = v.warnPanelBattery ? kCompactH : kBannerH;
     c.fillRect(0, top, Canvas::W, bh, Color::Yellow);
     c.fillRect(0, top + bh - 3, Canvas::W, 3, Color::Black);
-    int mid = top + (bh - 3) / 2;
+    int mid = top + (bh - 3) / 2 + (v.warnPanelBattery ? 0 : 6);
     drawText(c, kMargin, mid + 14, Font::Huge, "Gute Nacht", Color::Black, 270);
     cat::draw(c, Canvas::W - kMargin - cat::W, mid - cat::H / 2);
-    drawCalendar(c, v, kBannerH);
+    if (!v.producedText.empty()) centered(c, 210, Font::Title, v.producedText.c_str(), Color::Black);
 }
 
 void renderChargeMe(Canvas& c) {

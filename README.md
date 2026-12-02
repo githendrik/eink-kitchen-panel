@@ -1,12 +1,12 @@
 # eink-kitchen-panel
 
 Firmware for a battery-powered e-paper panel on the kitchen counter (ZECTRIX
-NOTE4C, ESP32-S3, 4.2" black/white/yellow/red). It shows the family calendar
-for today and tomorrow plus live solar readings, refreshes every 15 minutes
+NOTE4C, ESP32-S3, 4.2" black/white/yellow/red). It shows live solar readings
+and today's production/consumption chart, refreshes every 15 minutes
 between 06:00 and 22:00 and sleeps otherwise. Data comes from
 [home-apis](https://github.com/githendrik/home-apis).
 
-![Day screen](docs/screens/day_export.png)
+![Day screen](docs/screens/day_chart_full.png)
 
 ## Using the panel
 
