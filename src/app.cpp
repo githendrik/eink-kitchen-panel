@@ -112,7 +112,7 @@ void runWakeCycle() {
   in.downHeld = in.down && board::downHeldFor(kOffHoldMs);
   in.settingsComplete = settingsComplete(st);
   // Skip starting the radio for the credential check when the battery-critical path wins anyway.
-  if (in.settingsComplete && pct >= kBatteryCriticalPct) in.settingsComplete = hasWifiCreds();
+  if (in.settingsComplete && pct >= kBatteryCriticalPct) in.settingsComplete = hasWifiCreds(true);
   Serial.printf("settings: url=%u token=%u complete=%d\n", (unsigned)st.backendUrl.length(),
                 (unsigned)st.token.length(), (int)in.settingsComplete);
   in.timeKnown = now > kPlausibleUtc;
@@ -148,6 +148,8 @@ void runWakeCycle() {
   bool ok = wifiUp && fetchParsed(st, plan.shift, k, body);
 
   if (!ok) {
+    // e.g. a reused IP now taken by another device: rediscover on the next wake.
+    if (wifiUp) wifiForgetFast();
     wifiOff();
     if (!in.timeKnown) board::deepSleep(kUnknownTimeSleep, false);
     if (!plan.renderNight && phaseAt(now, kTz) == Phase::Day && rtcLastSuccessUtc != 0 &&

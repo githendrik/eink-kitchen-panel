@@ -125,7 +125,7 @@ stateDiagram-v2
 - RTC drift can wake the panel a little early in the night phase; the fingerprint check prevents a redraw. If a night fetch fails the day screen stays until 06:00.
 - Release builds do not wait for the serial banner; `-DDEBUG` adds a 500 ms delay.
 - Stale: the last raw `/kitchen` body is kept in RTC slow memory when ≤ 4000 bytes (`rtcBody`). If a fetch fails and the last success is > 45 min old, it is re-rendered once with the stale marker; larger bodies skip this.
-- Settings: NVS namespace `kitchen`, keys `url`, `token` (`Preferences`); WiFi uses the stored station credentials via `WiFi.begin()`, 15 s timeout, WiFi off before sleep. HTTPS uses `setInsecure()` (no certificate pinning).
+- Settings: NVS namespace `kitchen`, keys `url`, `token` (`Preferences`); WiFi uses the stored station credentials, 15 s timeout, WiFi off before sleep. Fast connect: the last BSSID, channel and DHCP lease (IP/gateway/subnet/DNS) are kept in RTC memory (tied to a hash of the stored SSID/password) and reused with a static config, skipping scan and DHCP; if that doesn't connect within 3 s, or the fetch after it fails, the cache is dropped and the normal scan + DHCP path runs (`src/net.cpp`). `WiFi.persistent(false)` around `begin()` keeps the BSSID pin out of flash. The router should have a DHCP reservation for the panel so the reused IP can't be handed to another device. The credential check on a normal wake leaves the station started for the connect that follows (one radio start per wake). HTTPS uses `setInsecure()` (no certificate pinning).
 - RTC state: fingerprint, last success time, stale-shown flag, last body.
 
 ## Maintenance mode (`src/maintenance.cpp`, `src/ota.cpp`)

@@ -64,6 +64,8 @@ additions at the bottom of each section.
 | Toolchain pinned to espressif32 6.12.0 / Arduino 2.0.17 | CI picked up Arduino 3.x and failed to build | Agent |
 | Factory flash backed up before first flash (`backup/`, not in git) | Vendor recommendation | Agent |
 | Settings (backend URL, token) via WiFiManager portal, stored in NVS | No secrets in a public repo | Agent |
+| **2026-12-08:** WiFi fast connect — reuse BSSID/channel and the DHCP lease from RTC memory, fall back to scan + DHCP; no static-IP fields in the portal | Radio time dominates each wake; caching needs no setup UI. Router DHCP reservation keeps the IP safe | User (approach), agent (details) |
+| Bluetooth, CPU clock, TX power, bootloader tweaks left alone | Arduino never starts BT unless used; the others save little or need ESP-IDF | Agent |
 
 ## Rejected / deferred
 
